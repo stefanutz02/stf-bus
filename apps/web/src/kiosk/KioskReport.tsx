@@ -9,7 +9,7 @@ export function KioskSubHeader({ title, subtitle, night, onClose }: { title: str
         <ArrowLeft className="size-[2.2rem]" strokeWidth={2.6} />
       </button>
       <div className="min-w-0">
-        <h1 className="display truncate text-[2.2rem] font-black leading-tight">{title}</h1>
+        <h1 className="display truncate text-[1.85rem] font-black leading-tight">{title}</h1>
         {subtitle && <p className="truncate text-[1.15rem] opacity-70">{subtitle}</p>}
       </div>
     </header>

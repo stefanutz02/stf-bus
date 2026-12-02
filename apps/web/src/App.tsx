@@ -13,6 +13,7 @@ import { DetoursPage } from './admin/DetoursPage';
 import { KiosksPage } from './admin/KiosksPage';
 import { KioskSetup } from './kiosk/KioskSetup';
 import { KioskScreen } from './kiosk/KioskScreen';
+import { PlannerPage } from './public/PlannerPage';
 
 export function App() {
   return (
@@ -23,6 +24,7 @@ export function App() {
             <Route path="/admin/login" element={<LoginPage />} />
             <Route path="/kiosk/setup" element={<KioskSetup />} />
             <Route path="/kiosk" element={<KioskScreen />} />
+            <Route path="/planifica" element={<div className="h-dvh"><PlannerPage /></div>} />
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<div className="p-7">Dispecerat</div>} />
               <Route path="linii" element={<LinesPage />} />

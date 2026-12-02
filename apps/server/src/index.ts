@@ -19,6 +19,8 @@ import { arrivalsForStop } from './services/eta';
 import { closureRoutes } from './routes/closures';
 import { kioskRoutes } from './routes/kiosks';
 import { weatherRoutes } from './routes/weather';
+import { geocodeRoutes } from './routes/geocode';
+import { planRoutes } from './routes/plan';
 import { startDetourExpiryJob } from './services/detours';
 import { simulator } from './services/simulator';
 import { traffic } from './services/traffic';
@@ -58,6 +60,8 @@ await app.register(liveRoutes);
 await app.register(closureRoutes);
 await app.register(kioskRoutes);
 await app.register(weatherRoutes);
+await app.register(geocodeRoutes);
+await app.register(planRoutes);
 
 app.get('/api/system/status', async () => ({ clock: clock.dto(), sim: simulator.status(), traffic: traffic.status() }));
 
