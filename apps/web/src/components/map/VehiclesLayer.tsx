@@ -48,7 +48,7 @@ export function VehiclesLayer({
         'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.75 * scale, 15, 1.1 * scale],
         'text-field': ['get', 'code'],
         'text-font': ['Noto Sans Bold'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 11, 8 * scale, 15, 10.5 * scale],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['>', ['length', ['get', 'code']], 3], 6 * scale, 8 * scale], 15, ['case', ['>', ['length', ['get', 'code']], 3], 7.5 * scale, 10.5 * scale]],
         'text-allow-overlap': true,
         'text-ignore-placement': true,
         'text-offset': [0, 0.1],

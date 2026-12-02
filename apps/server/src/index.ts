@@ -1,4 +1,7 @@
-import { config } from './config';
+import { config, ROOT_DIR } from './config';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -64,6 +67,17 @@ await app.register(geocodeRoutes);
 await app.register(planRoutes);
 
 app.get('/api/system/status', async () => ({ clock: clock.dto(), sim: simulator.status(), traffic: traffic.status() }));
+
+// Producție: serverul servește și aplicația web construită (npm run build)
+const webDist = path.join(ROOT_DIR, 'apps/web/dist');
+if (existsSync(path.join(webDist, 'index.html'))) {
+  await app.register(fastifyStatic, { root: webDist, wildcard: false });
+  const indexHtml = readFileSync(path.join(webDist, 'index.html'), 'utf8');
+  app.setNotFoundHandler((req, reply) => {
+    if (req.url.startsWith('/api') || req.url.startsWith('/socket.io')) return reply.code(404).send({ error: 'Nu există.' });
+    return reply.type('text/html').send(indexHtml);
+  });
+}
 
 await ensureAdmin((m) => app.log.info(m));
 attachRealtime(app.server);

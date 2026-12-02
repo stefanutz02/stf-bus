@@ -13,6 +13,12 @@ import { DetoursPage } from './admin/DetoursPage';
 import { KiosksPage } from './admin/KiosksPage';
 import { KioskSetup } from './kiosk/KioskSetup';
 import { KioskScreen } from './kiosk/KioskScreen';
+import { PublicLayout } from './public/PublicLayout';
+import { MapHome } from './public/MapHome';
+import { StopPage } from './public/StopPage';
+import { LinePage } from './public/LinePage';
+import { SearchPage } from './public/SearchPage';
+import { FavoritesPage } from './public/FavoritesPage';
 import { PlannerPage } from './public/PlannerPage';
 
 export function App() {
@@ -21,10 +27,22 @@ export function App() {
       <ToastProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/admin/login" element={<LoginPage />} />
+            {/* Aplicația publică */}
+            <Route element={<PublicLayout />}>
+              <Route index element={<MapHome />} />
+              <Route path="cauta" element={<SearchPage />} />
+              <Route path="planifica" element={<div className="absolute inset-0"><PlannerPage /></div>} />
+              <Route path="favorite" element={<FavoritesPage />} />
+              <Route path="statie/:id" element={<StopPage />} />
+              <Route path="linie/:id" element={<LinePage />} />
+            </Route>
+
+            {/* Ecranul din stație */}
             <Route path="/kiosk/setup" element={<KioskSetup />} />
             <Route path="/kiosk" element={<KioskScreen />} />
-            <Route path="/planifica" element={<div className="h-dvh"><PlannerPage /></div>} />
+
+            {/* Administrare */}
+            <Route path="/admin/login" element={<LoginPage />} />
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<div className="p-7">Dispecerat</div>} />
               <Route path="linii" element={<LinesPage />} />
@@ -36,10 +54,20 @@ export function App() {
               <Route path="devieri" element={<DetoursPage />} />
               <Route path="kiosk" element={<KiosksPage />} />
             </Route>
-            <Route path="*" element={<div className="p-7">STFBus</div>} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
       </ToastProvider>
     </AuthProvider>
+  );
+}
+
+function NotFound() {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="display text-5xl font-black">404</p>
+      <p className="text-piatra">Pagina nu există.</p>
+      <a href="/" className="font-semibold underline">Înapoi la hartă</a>
+    </div>
   );
 }
