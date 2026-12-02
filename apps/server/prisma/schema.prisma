@@ -1,3 +1,8 @@
+// STFBus – schema bazei de date.
+// Demo pe SQLite; gândită portabil: fără enum-uri native și fără coloane JSON specifice
+// (câmpurile JSON sunt stocate ca text), deci merge la fel pe PostgreSQL / MySQL
+// schimbând doar `provider` de mai jos.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,10 +12,209 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/// Conturi admin (fără înregistrare publică)
 model User {
   id           Int      @id @default(autoincrement())
   email        String   @unique
   name         String
   passwordHash String
   createdAt    DateTime @default(now())
+}
+
+/// Linie de autobuz (M1, M2…), cu o culoare pentru tur și una pentru retur
+model Line {
+  id            Int            @id @default(autoincrement())
+  code          String         @unique
+  name          String
+  colorOutbound String
+  colorInbound  String
+  active        Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  variants      RouteVariant[]
+  timetables    Timetable[]
+  vehicles      Vehicle[]
+  reports       Report[]
+}
+
+/// Stație: poziție exactă, sensul de mers (bearing) și partea străzii
+model Stop {
+  id             Int                @id @default(autoincrement())
+  name           String
+  code           String             @unique
+  lat            Float
+  lng            Float
+  /// direcția de mers în grade (0 = nord, 90 = est); null = nesetată
+  bearing        Float?
+  /// "right" | "left"
+  streetSide     String             @default("right")
+  hasShelter     Boolean            @default(false)
+  hasSmartScreen Boolean            @default(false)
+  /// stație temporară creată pentru o deviere
+  isTemporary    Boolean            @default(false)
+  active         Boolean            @default(true)
+  notes          String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  variantStops   RouteVariantStop[]
+  kiosks         KioskDevice[]
+  reports        Report[]
+}
+
+/// Varianta de traseu a unei linii pe un sens: normală sau deviere
+model RouteVariant {
+  id               Int                @id @default(autoincrement())
+  lineId           Int
+  line             Line               @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  /// "OUTBOUND" (tur) | "INBOUND" (retur)
+  direction        String
+  /// "NORMAL" | "DETOUR"
+  kind             String             @default("NORMAL")
+  /// "DRAFT" | "ACTIVE" | "EXPIRED" | "ARCHIVED"
+  status           String             @default("DRAFT")
+  reason           String?
+  validFrom        DateTime?
+  validTo          DateTime?
+  /// polilinia calculată, JSON [[lng,lat], …]
+  geometry         String?
+  lengthM          Float?
+  durationS        Float?
+  /// puncte de trecere manuale, JSON [{afterIndex, lat, lng}]
+  viaPoints        String             @default("[]")
+  routingProvider  String?
+  closureId        Int?
+  closure          Closure?           @relation(fields: [closureId], references: [id], onDelete: SetNull)
+  /// varianta normală pe care o înlocuiește o deviere
+  baseVariantId    Int?
+  /// stațiile suspendate de deviere, JSON [id, …]
+  suspendedStopIds String             @default("[]")
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  stops            RouteVariantStop[]
+
+  @@index([lineId, direction, status])
+}
+
+model RouteVariantStop {
+  id        Int          @id @default(autoincrement())
+  variantId Int
+  variant   RouteVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  stopId    Int
+  stop      Stop         @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  seq       Int
+  /// distanța de la capăt pe geometria variantei (m)
+  distanceM Float?
+
+  @@unique([variantId, seq])
+  @@index([stopId])
+}
+
+/// Zonă închisă (poligon desenat sau tronson de stradă) pentru devieri
+model Closure {
+  id        Int            @id @default(autoincrement())
+  name      String
+  reason    String?
+  /// "POLYGON" | "STREET"
+  kind      String         @default("POLYGON")
+  /// GeoJSON Polygon (text)
+  geometry  String
+  validFrom DateTime
+  validTo   DateTime
+  /// "DRAFT" | "APPLIED" | "EXPIRED" | "CANCELLED"
+  status    String         @default("DRAFT")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  variants  RouteVariant[]
+}
+
+/// Plecări de la capăt pe tip de zi și sens
+model Timetable {
+  id         Int      @id @default(autoincrement())
+  lineId     Int
+  line       Line     @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  direction  String
+  /// "WEEKDAY" | "SATURDAY" | "SUNDAY" (duminică și sărbători)
+  dayType    String
+  /// JSON ["05:30", "05:45", …]
+  departures String   @default("[]")
+  updatedAt  DateTime @updatedAt
+
+  @@unique([lineId, direction, dayType])
+}
+
+model Vehicle {
+  id          Int               @id @default(autoincrement())
+  fleetNumber String            @unique
+  plate       String            @unique
+  lineId      Int?
+  line        Line?             @relation(fields: [lineId], references: [id], onDelete: SetNull)
+  gpsDeviceId String            @unique
+  /// token-ul cu care dispozitivul GPS se autentifică la /api/gps/ingest
+  gpsToken    String            @unique
+  /// "ACTIVE" | "MAINTENANCE" | "INACTIVE"
+  status      String            @default("ACTIVE")
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  positions   VehiclePosition[]
+}
+
+model VehiclePosition {
+  id         Int      @id @default(autoincrement())
+  vehicleId  Int
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  lat        Float
+  lng        Float
+  speedKmh   Float    @default(0)
+  bearing    Float    @default(0)
+  recordedAt DateTime
+  /// "simulator" | "gps"
+  source     String
+
+  @@index([vehicleId, recordedAt])
+  @@index([recordedAt])
+}
+
+/// Ecran inteligent dintr-o stație
+model KioskDevice {
+  id              Int       @id @default(autoincrement())
+  name            String
+  stopId          Int
+  stop            Stop      @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  /// SHA-256 al token-ului; token-ul în clar există doar pe dispozitiv
+  tokenHash       String    @unique
+  revokedAt       DateTime?
+  lastHeartbeatAt DateTime?
+  lastIp          String?
+  userAgent       String?
+  createdAt       DateTime  @default(now())
+  reports         Report[]
+}
+
+/// Raport „autobuzul nu a venit”
+model Report {
+  id         Int          @id @default(autoincrement())
+  lineId     Int
+  line       Line         @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  stopId     Int
+  stop       Stop         @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  direction  String?
+  expectedAt DateTime?
+  /// "KIOSK" | "PUBLIC"
+  source     String
+  kioskId    Int?
+  kiosk      KioskDevice? @relation(fields: [kioskId], references: [id], onDelete: SetNull)
+  /// amprentă anonimă a clientului (anti-spam)
+  clientHash String?
+  /// "BUS_SEEN" | "NO_BUS" | "UNKNOWN" – corelare cu GPS
+  gpsVerdict String?
+  gpsDetail  String?
+  createdAt  DateTime     @default(now())
+
+  @@index([lineId, stopId, createdAt])
+}
+
+/// Setări cheie-valoare (starea simulatorului etc.)
+model Setting {
+  key   String @id
+  value String
 }
