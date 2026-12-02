@@ -10,7 +10,7 @@ export interface RouteResult {
   geometry: LngLat[];
   distanceM: number;
   durationS: number;
-  provider: 'openrouteservice' | 'osrm' | 'straight';
+  provider: 'openrouteservice' | 'osrm' | 'valhalla' | 'straight';
   warning?: string;
 }
 
@@ -97,7 +97,109 @@ async function ors(points: LngLat[], avoid?: LngLat[][]): Promise<RouteResult> {
   return { ...join(parts), provider: 'openrouteservice' };
 }
 
+async function osrmRaw(points: LngLat[], alternatives = false) {
+  const coords = points.map(([x, y]) => `${x.toFixed(6)},${y.toFixed(6)}`).join(';');
+  const json = (await fetchJson(
+    `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false${alternatives ? '&alternatives=3' : ''}`,
+    { headers: { 'User-Agent': config.nominatimUserAgent } },
+  )) as { code: string; routes: { geometry: { coordinates: LngLat[] }; distance: number; duration: number }[] };
+  if (json.code !== 'Ok' || !json.routes.length) throw new Error('OSRM nu a găsit o rută.');
+  return json.routes;
+}
+
+/**
+ * Ocolire fără OpenRouteService: tronson cu tronson; unde tronsonul intră în zonă încercăm
+ * rutele alternative OSRM, apoi trecerea prin colțurile zonei (lărgite cu ~150 m).
+ */
+async function osrmAvoiding(points: LngLat[], avoid: LngLat[][]): Promise<RouteResult> {
+  const clear = (g: LngLat[]) => avoid.every((ring) => !lineIntersectsPolygon(g, ring).hit);
+  const parts: RouteResult[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const routes = await osrmRaw([a, b], true);
+    let best = routes.find((r) => clear(r.geometry.coordinates));
+    if (!best) {
+      const candidates: typeof routes = [];
+      for (const ring of avoid) {
+        const [w, s, e, n] = bboxOfRing(ring);
+        const padLng = 150 / (111320 * Math.cos((s * Math.PI) / 180));
+        const padLat = 150 / 110540;
+        const corners: LngLat[] = [[w - padLng, s - padLat], [e + padLng, s - padLat], [e + padLng, n + padLat], [w - padLng, n + padLat]];
+        for (const c of corners) {
+          try {
+            const r = (await osrmRaw([a, c, b]))[0];
+            if (clear(r.geometry.coordinates)) candidates.push(r);
+          } catch {
+            /* colț inaccesibil */
+          }
+        }
+      }
+      best = candidates.sort((x, y) => x.distance - y.distance)[0];
+    }
+    if (!best) throw new Error('Nu am găsit o ocolire fără OpenRouteService. Adaugă ORS_API_KEY pentru devieri.');
+    parts.push({ geometry: best.geometry.coordinates, distanceM: best.distance, durationS: best.duration, provider: 'osrm' });
+  }
+  return { ...join(parts), provider: 'osrm' };
+}
+
+/** Decodor pentru polilinii codificate (precizie 6, formatul Valhalla) */
+function decodePolyline6(str: string): LngLat[] {
+  const out: LngLat[] = [];
+  let index = 0, lat = 0, lng = 0;
+  while (index < str.length) {
+    for (const which of [0, 1]) {
+      let result = 0, shift = 0, b: number;
+      do {
+        b = str.charCodeAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      const delta = result & 1 ? ~(result >> 1) : result >> 1;
+      if (which === 0) lat += delta;
+      else lng += delta;
+    }
+    out.push([lng / 1e6, lat / 1e6]);
+  }
+  return out;
+}
+
+/**
+ * Valhalla public (FOSSGIS, fără cheie) – profil „bus” și `exclude_polygons`.
+ * Folosit pentru devieri când lipsește cheia OpenRouteService. Respectăm „fair use”:
+ * doar la analiza unei devieri, nu în timp real.
+ */
+async function valhalla(points: LngLat[], avoid: LngLat[][]): Promise<RouteResult> {
+  const parts: RouteResult[] = [];
+  for (const chunk of chunks(points, 20)) {
+    const json = (await fetchJson('https://valhalla1.openstreetmap.de/route', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'User-Agent': config.nominatimUserAgent },
+      body: JSON.stringify({
+        locations: chunk.map(([lon, lat]) => ({ lat, lon, type: 'break' })),
+        costing: 'bus',
+        exclude_polygons: avoid,
+        directions_options: { units: 'kilometers' },
+        directions_type: 'none',
+      }),
+    })) as { trip: { legs: { shape: string; summary: { length: number; time: number } }[] } };
+    for (const leg of json.trip.legs) {
+      parts.push({ geometry: decodePolyline6(leg.shape), distanceM: leg.summary.length * 1000, durationS: leg.summary.time, provider: 'osrm' });
+    }
+  }
+  return { ...join(parts), provider: 'valhalla' };
+}
+
+function bboxOfRing(ring: LngLat[]): [number, number, number, number] {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of ring) {
+    w = Math.min(w, x); s = Math.min(s, y); e = Math.max(e, x); n = Math.max(n, y);
+  }
+  return [w, s, e, n];
+}
+
 async function osrm(points: LngLat[], avoid?: LngLat[][]): Promise<RouteResult> {
+  if (avoid?.length) return osrmAvoiding(points, avoid);
   const parts: RouteResult[] = [];
   for (const chunk of chunks(points, OSRM_MAX)) {
     const coords = chunk.map(([x, y]) => `${x.toFixed(6)},${y.toFixed(6)}`).join(';');
@@ -137,6 +239,18 @@ export async function routeThrough(points: LngLat[], opts: RouteOptions = {}): P
       return await ors(points, opts.avoid);
     } catch (e) {
       errors.push(`OpenRouteService: ${(e as Error).message}`);
+    }
+  }
+  if (opts.avoid?.length) {
+    try {
+      const r = await valhalla(points, opts.avoid);
+      if (opts.avoid.every((ring) => !lineIntersectsPolygon(r.geometry, ring).hit)) {
+        if (!config.orsKey) r.warning = 'Ocolire calculată cu Valhalla (FOSSGIS), fără cheie OpenRouteService. Verifică traseul pe hartă.';
+        return r;
+      }
+      errors.push('Valhalla: ruta încă trece prin zonă.');
+    } catch (e) {
+      errors.push(`Valhalla: ${(e as Error).message}`);
     }
   }
   try {

@@ -332,5 +332,5 @@ function SequenceLayer({ stops, color }: { stops: StopDto[]; color: string }) {
 }
 
 function providerLabel(p: string | null | undefined) {
-  return p === 'openrouteservice' ? 'OpenRouteService' : p === 'osrm' ? 'OSRM' : p === 'straight' ? 'linii drepte' : '—';
+  return p === 'openrouteservice' ? 'OpenRouteService' : p === 'osrm' ? 'OSRM' : p === 'valhalla' ? 'Valhalla' : p === 'straight' ? 'linii drepte' : '—';
 }

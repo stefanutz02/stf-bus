@@ -9,6 +9,7 @@ import { RoutesPage } from './admin/RoutesPage';
 import { TimetablesPage } from './admin/TimetablesPage';
 import { VehiclesPage } from './admin/VehiclesPage';
 import { SimulatorPage } from './admin/SimulatorPage';
+import { DetoursPage } from './admin/DetoursPage';
 
 export function App() {
   return (
@@ -25,6 +26,7 @@ export function App() {
               <Route path="orare" element={<TimetablesPage />} />
               <Route path="autobuze" element={<VehiclesPage />} />
               <Route path="simulator" element={<SimulatorPage />} />
+              <Route path="devieri" element={<DetoursPage />} />
             </Route>
             <Route path="*" element={<div className="p-7">STFBus</div>} />
           </Routes>
