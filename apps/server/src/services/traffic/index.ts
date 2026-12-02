@@ -42,7 +42,7 @@ export const traffic = {
         dailyBudget: 0,
         refreshIntervalS: 0,
         incidents: 0,
-        message: 'Estimare fără trafic live (profil orar de rezervă).',
+        message: 'Lipsește TOMTOM_API_KEY: ETA-urile folosesc un profil orar de rezervă (ore de vârf), nu trafic real.',
       }
     );
   },

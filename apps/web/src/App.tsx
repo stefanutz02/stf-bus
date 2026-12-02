@@ -11,6 +11,8 @@ import { VehiclesPage } from './admin/VehiclesPage';
 import { SimulatorPage } from './admin/SimulatorPage';
 import { DetoursPage } from './admin/DetoursPage';
 import { KiosksPage } from './admin/KiosksPage';
+import { ReportsPage } from './admin/ReportsPage';
+import { DashboardPage } from './admin/DashboardPage';
 import { KioskSetup } from './kiosk/KioskSetup';
 import { KioskScreen } from './kiosk/KioskScreen';
 import { PublicLayout } from './public/PublicLayout';
@@ -44,7 +46,7 @@ export function App() {
             {/* Administrare */}
             <Route path="/admin/login" element={<LoginPage />} />
             <Route path="/admin" element={<AdminLayout />}>
-              <Route index element={<div className="p-7">Dispecerat</div>} />
+              <Route index element={<DashboardPage />} />
               <Route path="linii" element={<LinesPage />} />
               <Route path="statii" element={<StopsPage />} />
               <Route path="trasee" element={<RoutesPage />} />
@@ -53,6 +55,7 @@ export function App() {
               <Route path="simulator" element={<SimulatorPage />} />
               <Route path="devieri" element={<DetoursPage />} />
               <Route path="kiosk" element={<KiosksPage />} />
+              <Route path="rapoarte" element={<ReportsPage />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
