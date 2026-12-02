@@ -4,6 +4,7 @@ import { prisma } from '../db';
 import { requireAdmin } from '../auth';
 import { variantDto } from '../dto';
 import { network } from '../services/network';
+import { computeVariantGeometry } from '../services/variantGeometry';
 
 const saveBody = z.object({
   stopIds: z.array(z.number().int()).max(120),
@@ -64,6 +65,21 @@ export async function variantRoutes(app: FastifyInstance) {
     const updated = await prisma.routeVariant.update({ where: { id }, data: { status }, include: { stops: true } });
     network.invalidate('variant');
     return variantDto(updated);
+  });
+
+  /** Calculează traseul pe străzi prin stațiile variantei (și punctele de trecere) */
+  app.post('/api/variants/:id/route', { preHandler: requireAdmin }, async (req, reply) => {
+    const id = Number((req.params as { id: string }).id);
+    const { activate } = z.object({ activate: z.boolean().optional() }).parse(req.body ?? {});
+    try {
+      const r = await computeVariantGeometry(id);
+      if (activate) await prisma.routeVariant.update({ where: { id }, data: { status: 'ACTIVE' } });
+      network.invalidate('variant');
+      const v = await prisma.routeVariant.findUniqueOrThrow({ where: { id }, include: { stops: true } });
+      return { variant: variantDto(v), provider: r.provider, warning: r.warning ?? null };
+    } catch (e) {
+      return reply.code(502).send({ error: `Nu am putut calcula traseul: ${(e as Error).message}` });
+    }
   });
 
   app.get('/api/network', async () => network.dto());

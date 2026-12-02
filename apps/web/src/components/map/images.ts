@@ -72,8 +72,11 @@ const factories: Record<string, () => ReturnType<typeof canvas>> = {
 };
 
 export function registerMapImages(map: MlMap) {
-  map.on('styleimagemissing', (e) => {
-    const f = factories[e.id];
-    if (f && !map.hasImage(e.id)) map.addImage(e.id, f(), { pixelRatio: 2, sdf: e.id === 'stf-bus' });
-  });
+  const add = (id: string) => {
+    const f = factories[id];
+    if (f && !map.hasImage(id)) map.addImage(id, f(), { pixelRatio: 2, sdf: id === 'stf-bus' });
+  };
+  map.on('styleimagemissing', (e) => add(e.id));
+  // le adăugăm și la fiecare încărcare de stil, ca primul cadru să nu le rateze
+  map.on('style.load', () => Object.keys(factories).forEach(add));
 }

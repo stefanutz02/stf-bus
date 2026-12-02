@@ -5,6 +5,7 @@ import { AdminLayout } from './admin/AdminLayout';
 import { LoginPage } from './admin/LoginPage';
 import { LinesPage } from './admin/LinesPage';
 import { StopsPage } from './admin/StopsPage';
+import { RoutesPage } from './admin/RoutesPage';
 
 export function App() {
   return (
@@ -17,6 +18,7 @@ export function App() {
               <Route index element={<div className="p-7">Dispecerat</div>} />
               <Route path="linii" element={<LinesPage />} />
               <Route path="statii" element={<StopsPage />} />
+              <Route path="trasee" element={<RoutesPage />} />
             </Route>
             <Route path="*" element={<div className="p-7">STFBus</div>} />
           </Routes>
