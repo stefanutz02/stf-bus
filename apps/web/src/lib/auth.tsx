@@ -1,5 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, tokens } from './api';
+import { api, ApiError, tokens } from './api';
+
+/** citește numele din JWT (fără verificare – serverul validează la fiecare cerere) */
+function userFromToken(t: string): AdminUser | null {
+  try {
+    const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return { id: p.sub, email: p.email, name: p.name };
+  } catch {
+    return null;
+  }
+}
 
 interface AdminUser {
   id: number;
@@ -28,7 +38,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api
       .get<{ user: { sub: number; email: string; name: string } }>('/api/auth/me')
       .then((r) => setUser({ id: r.user.sub, email: r.user.email, name: r.user.name }))
-      .catch(() => (tokens.admin = null))
+      .catch((e) => {
+        // doar un 401 înseamnă sesiune expirată; fără conexiune păstrăm token-ul
+        if (e instanceof ApiError && e.status === 401) tokens.admin = null;
+        else if (tokens.admin) setUser(userFromToken(tokens.admin));
+      })
       .finally(() => setReady(true));
   }, []);
 

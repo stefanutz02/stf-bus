@@ -43,15 +43,17 @@ export async function timetableRoutes(app: FastifyInstance) {
 /** Cache simplu pentru orare (citit des de simulator și ETA) */
 const cache = new Map<string, string[]>();
 let loaded = false;
+let loadedAt = 0;
 bus.on('timetable:changed', () => {
   loaded = false;
 });
 
 export async function getDepartures(lineId: number, direction: string, dayType: string): Promise<string[]> {
-  if (!loaded) {
+  if (!loaded || Date.now() - loadedAt > 60_000) {
     cache.clear();
     for (const r of await prisma.timetable.findMany()) cache.set(`${r.lineId}:${r.direction}:${r.dayType}`, parseJson(r.departures, []));
     loaded = true;
+    loadedAt = Date.now();
   }
   return cache.get(`${lineId}:${direction}:${dayType}`) ?? [];
 }

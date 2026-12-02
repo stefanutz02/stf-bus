@@ -11,10 +11,17 @@ import { stopRoutes } from './routes/stops';
 import { variantRoutes } from './routes/variants';
 import { timetableRoutes } from './routes/timetables';
 import { vehicleRoutes } from './routes/vehicles';
+import { gpsRoutes } from './routes/gps';
+import { simRoutes } from './routes/sim';
+import { attachRealtime } from './realtime';
+import { simulator } from './services/simulator';
+import { traffic } from './services/traffic';
 
 const app = Fastify({
   logger: { level: 'info', transport: undefined },
   trustProxy: true,
+  // simulatorul trimite multe poziții pe secundă: nu logăm fiecare cerere
+  disableRequestLogging: true,
   bodyLimit: 2 * 1024 * 1024,
 });
 
@@ -39,9 +46,16 @@ await app.register(stopRoutes);
 await app.register(variantRoutes);
 await app.register(timetableRoutes);
 await app.register(vehicleRoutes);
+await app.register(gpsRoutes);
+await app.register(simRoutes);
+
+app.get('/api/system/status', async () => ({ clock: clock.dto(), sim: simulator.status(), traffic: traffic.status() }));
 
 await ensureAdmin((m) => app.log.info(m));
+attachRealtime(app.server);
 await app.listen({ port: config.port, host: '0.0.0.0' });
+// simulatorul pornește după server, fiindcă trimite pozițiile prin HTTP la /api/gps/ingest
+await simulator.init();
 
 const shutdown = async () => {
   await app.close();

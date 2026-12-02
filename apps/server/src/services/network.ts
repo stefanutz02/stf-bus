@@ -96,10 +96,40 @@ async function build(): Promise<Snapshot> {
   };
 }
 
+let snapSig = '';
+let lastCheck = 0;
+async function dbSignature(): Promise<string> {
+  const [l, s, v, vs] = await Promise.all([
+    prisma.line.aggregate({ _max: { updatedAt: true }, _count: true }),
+    prisma.stop.aggregate({ _max: { updatedAt: true }, _count: true }),
+    prisma.routeVariant.aggregate({ _max: { updatedAt: true }, _count: true }),
+    prisma.routeVariantStop.count(),
+  ]);
+  return [l, s, v].map((x) => `${x._count}:${x._max.updatedAt?.getTime() ?? 0}`).join('|') + `|${vs}`;
+}
+
 export const network = {
   async get(): Promise<Snapshot> {
+    // Modificări făcute din alt proces (ex. npm run seed:demo): comparăm la cel mult 3 s
+    // o semnătură ieftină a tabelelor și reconstruim doar dacă s-a schimbat ceva.
+    if (snap && Date.now() - lastCheck > 3000) {
+      lastCheck = Date.now();
+      const sig = await dbSignature();
+      if (sig !== snapSig) {
+        snapSig = sig;
+        this.invalidate('external');
+      }
+    }
     if (snap) return snap;
-    if (!building) building = build().then((s) => ((snap = s), (building = null), s));
+    if (!building) {
+      building = Promise.all([build(), dbSignature()]).then(([s, sig]) => {
+        snap = s;
+        snapSig = sig;
+        lastCheck = Date.now();
+        building = null;
+        return s;
+      });
+    }
     return building;
   },
   /** Varianta în vigoare pentru linie + sens */

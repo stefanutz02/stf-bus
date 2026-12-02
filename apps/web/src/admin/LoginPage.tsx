@@ -48,6 +48,7 @@ export function LoginPage() {
     <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(420px,520px)]">
       <div className="relative hidden overflow-hidden bg-bistrita lg:block">
         <RouteArt />
+        <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-bistrita via-bistrita/85 to-transparent" />
         <div className="absolute bottom-10 left-10 max-w-md text-white">
           <p className="display text-4xl font-black leading-[1.05]">Rețeaua de autobuze din Piatra Neamț, într-un singur loc.</p>
           <p className="mt-4 text-white/65">Linii, stații, trasee, orare, devieri și ecranele din stații. Concept demonstrativ.</p>
