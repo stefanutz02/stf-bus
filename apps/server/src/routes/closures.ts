@@ -85,7 +85,7 @@ export async function closureRoutes(app: FastifyInstance) {
         choices: z.array(
           z.object({
             variantId: z.number().int(),
-            tempStops: z.array(z.object({ forStopId: z.number().int(), name: z.string().min(1), lat: z.number(), lng: z.number() })).default([]),
+            extraStopIds: z.array(z.number().int()).default([]),
           }),
         ),
       })

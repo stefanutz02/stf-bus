@@ -23,7 +23,8 @@ interface ClosureRow {
   detours: RouteVariantDto[];
 }
 
-interface TempStop { forStopId: number; name: string; lat: number; lng: number }
+interface StopRef { id: number; name: string; code: string; lat: number; lng: number }
+interface StopOnDetour extends StopRef { alongM: number; servedBy: string[] }
 interface Affected {
   variantId: number;
   lineId: number;
@@ -35,8 +36,8 @@ interface Affected {
   detourGeometry: LngLat[] | null;
   normalLengthM: number;
   detourLengthM: number | null;
-  suspendedStops: { id: number; name: string }[];
-  tempStops: TempStop[];
+  suspendedStops: StopRef[];
+  stopsOnDetour: StopOnDetour[];
   provider: string | null;
   warning: string | null;
   error: string | null;
@@ -58,7 +59,7 @@ export function DetoursPage() {
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [form, setForm] = useState({ name: '', reason: '', from: '', to: '' });
   const [proposal, setProposal] = useState<Proposal | null>(null);
-  const [choices, setChoices] = useState<Record<number, { accept: boolean; temps: Record<number, { accept: boolean; name: string }> }>>({});
+  const [choices, setChoices] = useState<Record<number, { accept: boolean; extra: Record<number, boolean> }>>({});
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [focusVariant, setFocusVariant] = useState<number | null>(null);
   const { run, busy } = useAction();
@@ -94,7 +95,7 @@ export function DetoursPage() {
   const initChoices = (p: Proposal) => {
     const c: typeof choices = {};
     for (const a of p.affected) {
-      c[a.variantId] = { accept: !a.error, temps: Object.fromEntries(a.tempStops.map((t) => [t.forStopId, { accept: true, name: t.name }])) };
+      c[a.variantId] = { accept: !a.error, extra: Object.fromEntries(a.stopsOnDetour.map((s) => [s.id, true])) };
     }
     setChoices(c);
     setFocusVariant(p.affected.find((a) => !a.error)?.variantId ?? null);
@@ -142,9 +143,7 @@ export function DetoursPage() {
         .filter((a) => choices[a.variantId]?.accept && !a.error)
         .map((a) => ({
           variantId: a.variantId,
-          tempStops: a.tempStops
-            .filter((t) => choices[a.variantId].temps[t.forStopId]?.accept)
-            .map((t) => ({ ...t, name: choices[a.variantId].temps[t.forStopId].name })),
+          extraStopIds: a.stopsOnDetour.filter((s) => choices[a.variantId].extra[s.id]).map((s) => s.id),
         })),
     };
     const r = await run(() => api.post(`/api/closures/${proposal.closureId}/apply`, body), 'Devierea a fost aplicată. Autobuzele și ecranele folosesc ruta ocolitoare.');
@@ -187,7 +186,7 @@ export function DetoursPage() {
       <aside className="flex w-[440px] shrink-0 flex-col border-r border-linie bg-hartie">
         <div className="border-b border-linie p-4">
           <h1 className="display text-2xl font-extrabold">Devieri</h1>
-          <p className="mt-1 text-sm text-piatra">Desenează zona închisă sau alege tronsonul de stradă. Sistemul găsește liniile afectate și propune ruta ocolitoare. Nu se aplică nimic până nu aprobi.</p>
+          <p className="mt-1 text-sm text-piatra">Desenează zona închisă sau alege tronsonul de stradă. Sistemul găsește liniile afectate și propune ruta ocolitoare, care sare peste stațiile din zonă și oprește doar în stații existente. Nu se aplică nimic până nu aprobi.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button variant={mode.kind === 'draw-polygon' ? 'signal' : 'primary'} icon={<Hexagon size={16} />} onClick={() => startNew('draw-polygon')}>Zonă închisă</Button>
             <Button variant={mode.kind === 'draw-street' ? 'signal' : 'secondary'} icon={<MapPinned size={16} />} onClick={() => startNew('draw-street')}>Tronson de stradă</Button>
@@ -263,31 +262,29 @@ export function DetoursPage() {
                       {a.warning && <p className="mt-2 text-xs text-piatra">{a.warning}</p>}
                       {a.suspendedStops.length > 0 && (
                         <div className="mt-2 text-sm">
-                          <span className="text-piatra">Stații suspendate: </span>
-                          {a.suspendedStops.map((s) => s.name).join(', ')}
+                          <span className="text-piatra">Stații ocolite (nu se oprește): </span>
+                          <span className="font-semibold text-caramida">{a.suspendedStops.map((s) => s.name).join(', ')}</span>
                         </div>
                       )}
-                      {a.tempStops.length > 0 && (
-                        <div className="mt-2 space-y-1.5">
-                          <div className="text-sm text-piatra">Stații temporare propuse:</div>
-                          {a.tempStops.map((t) => {
-                            const tc = ch?.temps[t.forStopId];
-                            return (
-                              <div key={t.forStopId} className="flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  className="size-4 accent-granit"
-                                  checked={!!tc?.accept}
-                                  onChange={(e) => setChoices({ ...choices, [a.variantId]: { ...ch, temps: { ...ch.temps, [t.forStopId]: { ...tc, accept: e.target.checked } } } })}
-                                />
-                                <Input
-                                  className="h-8 text-sm"
-                                  value={tc?.name ?? t.name}
-                                  onChange={(e) => setChoices({ ...choices, [a.variantId]: { ...ch, temps: { ...ch.temps, [t.forStopId]: { ...tc, name: e.target.value } } } })}
-                                />
-                              </div>
-                            );
-                          })}
+                      {!a.error && (
+                        <div className="mt-2 space-y-1">
+                          <div className="text-sm text-piatra">
+                            {a.stopsOnDetour.length > 0
+                              ? 'Oprește și în stațiile existente de pe ruta ocolitoare:'
+                              : 'Nu există alte stații pe ruta ocolitoare; autobuzul oprește doar în stațiile proprii rămase.'}
+                          </div>
+                          {a.stopsOnDetour.map((s) => (
+                            <label key={s.id} className="flex items-center gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                className="size-4 accent-granit"
+                                checked={!!ch?.extra[s.id]}
+                                onChange={(e) => setChoices({ ...choices, [a.variantId]: { ...ch, extra: { ...ch.extra, [s.id]: e.target.checked } } })}
+                              />
+                              <span className="font-semibold">{s.name}</span>
+                              <span className="text-xs text-piatra">{s.code}{s.servedBy.length > 0 && ` · ${s.servedBy.join(', ')}`}</span>
+                            </label>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -360,7 +357,8 @@ export function DetoursPage() {
           <div className="pointer-events-none absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-5 whitespace-nowrap rounded-xl bg-hartie px-4 py-2.5 text-sm shadow-float">
             <span className="flex items-center gap-2"><span className="h-1 w-8 rounded-full border-t-[3px] border-dashed border-piatra" />Traseu normal</span>
             <span className="flex items-center gap-2"><span className="h-1.5 w-8 rounded-full" style={{ background: focus.color }} />Ruta ocolitoare</span>
-            <span className="flex items-center gap-2"><span className="size-3 rounded-full border-2 border-granit bg-santier" />Stație temporară</span>
+            <span className="flex items-center gap-2"><span className="size-3 rounded-full border-[3px] border-granit bg-white" />Oprește aici</span>
+            <span className="flex items-center gap-2"><span className="display font-black text-caramida">×</span>Stație ocolită</span>
           </div>
         )}
       </div>
@@ -386,14 +384,15 @@ function DraftVertices({ pts }: { pts: LngLat[] }) {
   return null;
 }
 
-/** Normal (punctat, gri) vs. ocolire (culoarea liniei), stații suspendate și temporare */
+/** Normal (punctat, gri) vs. ocolire (culoarea liniei), stații ocolite și stații existente pe ocolire */
 function Comparison({ a }: { a: Affected }) {
   const data = useMemo(
     () =>
       fc([
         { type: 'Feature', properties: { k: 'normal' }, geometry: { type: 'LineString', coordinates: a.normalGeometry } },
         ...(a.detourGeometry ? [{ type: 'Feature' as const, properties: { k: 'detour', color: a.color }, geometry: { type: 'LineString' as const, coordinates: a.detourGeometry } }] : []),
-        ...a.tempStops.map((t) => ({ type: 'Feature' as const, properties: { k: 'temp' }, geometry: { type: 'Point' as const, coordinates: [t.lng, t.lat] } })),
+        ...a.stopsOnDetour.map((t) => ({ type: 'Feature' as const, properties: { k: 'extra' }, geometry: { type: 'Point' as const, coordinates: [t.lng, t.lat] } })),
+        ...a.suspendedStops.map((t) => ({ type: 'Feature' as const, properties: { k: 'susp' }, geometry: { type: 'Point' as const, coordinates: [t.lng, t.lat] } })),
       ]),
     [a],
   );
@@ -401,7 +400,8 @@ function Comparison({ a }: { a: Affected }) {
     { id: 'stf-cmp-normal', type: 'line', source: 'stf-cmp', filter: ['==', ['get', 'k'], 'normal'], paint: { 'line-color': '#5B6B78', 'line-width': 4, 'line-dasharray': [1.2, 1.2] } },
     { id: 'stf-cmp-detour-casing', type: 'line', source: 'stf-cmp', filter: ['==', ['get', 'k'], 'detour'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } },
     { id: 'stf-cmp-detour', type: 'line', source: 'stf-cmp', filter: ['==', ['get', 'k'], 'detour'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 6 } },
-    { id: 'stf-cmp-temp', type: 'circle', source: 'stf-cmp', filter: ['==', ['get', 'k'], 'temp'], paint: { 'circle-radius': 8, 'circle-color': '#FFC930', 'circle-stroke-color': '#14202B', 'circle-stroke-width': 3 } },
+    { id: 'stf-cmp-extra', type: 'circle', source: 'stf-cmp', filter: ['==', ['get', 'k'], 'extra'], paint: { 'circle-radius': 7, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#14202B', 'circle-stroke-width': 3 } },
+    { id: 'stf-cmp-susp', type: 'symbol', source: 'stf-cmp', filter: ['==', ['get', 'k'], 'susp'], layout: { 'text-field': '×', 'text-font': ['Noto Sans Bold'], 'text-size': 26, 'text-allow-overlap': true }, paint: { 'text-color': '#C8401F', 'text-halo-color': '#FFFFFF', 'text-halo-width': 2 } },
   ]);
   return null;
 }
