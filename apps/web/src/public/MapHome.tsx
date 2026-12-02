@@ -62,6 +62,14 @@ export function MapHome() {
         )}
       </div>
 
+      {net && net.variants.length === 0 && (
+        <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-hartie p-4 shadow-float md:left-4 md:right-auto md:w-[380px]">
+          <p className="font-bold">Rețeaua nu are încă trasee active</p>
+          <p className="mt-1 text-sm text-piatra">
+            Liniile, stațiile și orarele se introduc din administrare. Pentru o demonstrație rapidă rulează <code className="rounded bg-ceata px-1">npm run seed:demo</code>.
+          </p>
+        </div>
+      )}
       {stop && <StopSheet stop={stop} onClose={() => setStop(null)} />}
       {liveVehicle && (
         <Sheet onClose={() => setVehicle(null)}>

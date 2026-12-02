@@ -19,7 +19,10 @@ export function KioskScreen() {
   useKioskMode();
   const { me, state } = useKioskIdentity();
   const { now, speed } = useNow();
-  const night = useNightMode(me?.stop.lat, me?.stop.lng, now);
+  const autoNight = useNightMode(me?.stop.lat, me?.stop.lng, now);
+  // ?tema=zi / ?tema=noapte forțează modul (pentru prezentări și verificări); implicit după apus
+  const forced = new URLSearchParams(window.location.search).get('tema');
+  const night = forced === 'zi' ? false : forced === 'noapte' ? true : autoNight;
   const [view, setView] = useState<View>('home');
   const [viewKey, setViewKey] = useState(0);
   useIdleReset(60_000, () => {
@@ -123,7 +126,7 @@ function Home({ me, now, night, offline, speed, onPlan, onReport }: { me: KioskM
         </button>
         <div className="flex items-center justify-between text-[0.95rem] opacity-60">
           <span>{data?.trafficLive ? 'Estimări cu trafic live' : 'Estimare fără trafic live'}</span>
-          {speed > 1 ? <span>Simulare {speed}×</span> : <span>Atinge ecranul pentru detalii</span>}
+          {speed > 1 ? <span>Simulare {speed}×</span> : <span>Se actualizează automat</span>}
         </div>
       </footer>
     </>

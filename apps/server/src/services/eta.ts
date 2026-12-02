@@ -163,6 +163,13 @@ export async function arrivalsForStop(stopId: number, limit = 14): Promise<StopA
     }
   }
 
+  // o cursă din orar foarte aproape de un autobuz live pe aceeași variantă e chiar cursa lui
+  const liveRows = arrivals.filter((a) => a.live);
+  const deduped = arrivals.filter(
+    (a) => a.live || !liveRows.some((l) => l.variantId === a.variantId && Math.abs(Date.parse(l.etaAt) - Date.parse(a.etaAt)) < 150e3),
+  );
+  arrivals.length = 0;
+  arrivals.push(...deduped);
   arrivals.sort((a, b) => a.etaS - b.etaS);
   return {
     stopId,

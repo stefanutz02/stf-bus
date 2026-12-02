@@ -72,6 +72,8 @@ export function DashboardPage() {
           )}
         </div>
 
+        {net && <SetupChecklist hasLines={net.lines.length > 0} hasStops={net.stops.length > 0} hasRoutes={net.variants.length > 0} hasBuses={(sim?.vehicles ?? 0) > 0} />}
+
         <Section title="Trafic" icon={<TrafficCone size={16} />}>
           {traffic && (
             <div className={clsx('rounded-lg p-3 text-sm', traffic.live ? 'bg-brad/10' : 'bg-santier/30')}>
@@ -126,6 +128,36 @@ export function DashboardPage() {
         </Section>
       </aside>
     </div>
+  );
+}
+
+/** Pașii de pornire, cât timp rețeaua e incompletă (baza pornește goală) */
+function SetupChecklist({ hasLines, hasStops, hasRoutes, hasBuses }: { hasLines: boolean; hasStops: boolean; hasRoutes: boolean; hasBuses: boolean }) {
+  if (hasLines && hasStops && hasRoutes && hasBuses) return null;
+  const steps = [
+    { done: hasLines, label: 'Adaugă liniile și culorile lor', to: '/admin/linii' },
+    { done: hasStops, label: 'Pune stațiile pe hartă', to: '/admin/statii' },
+    { done: hasRoutes, label: 'Construiește și activează traseele', to: '/admin/trasee' },
+    { done: false, label: 'Completează orarele', to: '/admin/orare' },
+    { done: hasBuses, label: 'Adaugă autobuze pe linii', to: '/admin/autobuze' },
+  ];
+  return (
+    <section className="border-b border-linie bg-santier/20 px-5 py-4">
+      <h2 className="font-bold">Pornire</h2>
+      <p className="mt-0.5 text-sm text-piatra">Simulatorul pornește autobuzele imediat ce există trasee active, orare și autobuze.</p>
+      <ol className="mt-3 space-y-1.5">
+        {steps.map((s, i) => (
+          <li key={s.to}>
+            <Link to={s.to} className="flex items-center gap-2.5 text-sm">
+              <span className={clsx('flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold', s.done ? 'bg-brad text-white' : 'border-2 border-granit/30')}>
+                {s.done ? '✓' : i + 1}
+              </span>
+              <span className={clsx(s.done && 'text-piatra line-through')}>{s.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
