@@ -1,0 +1,62 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { api, tokens } from './api';
+
+interface AdminUser {
+  id: number;
+  email: string;
+  name: string;
+}
+
+interface AuthState {
+  user: AdminUser | null;
+  ready: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => void;
+}
+
+const Ctx = createContext<AuthState | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!tokens.admin) {
+      setReady(true);
+      return;
+    }
+    api
+      .get<{ user: { sub: number; email: string; name: string } }>('/api/auth/me')
+      .then((r) => setUser({ id: r.user.sub, email: r.user.email, name: r.user.name }))
+      .catch(() => (tokens.admin = null))
+      .finally(() => setReady(true));
+  }, []);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      tokens.admin = null;
+      setUser(null);
+    };
+    window.addEventListener('stfbus:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('stfbus:unauthorized', onUnauthorized);
+  }, []);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const r = await api.post<{ token: string; user: AdminUser }>('/api/auth/login', { email, password }, 'none');
+    tokens.admin = r.token;
+    setUser(r.user);
+  }, []);
+
+  const logout = useCallback(() => {
+    tokens.admin = null;
+    setUser(null);
+  }, []);
+
+  return <Ctx.Provider value={{ user, ready, login, logout }}>{children}</Ctx.Provider>;
+}
+
+export function useAuth() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('AuthProvider lipsește');
+  return c;
+}

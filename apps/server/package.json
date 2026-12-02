@@ -10,9 +10,6 @@
     "seed:demo": "tsx src/scripts/seedDemo.ts",
     "unseed:demo": "tsx src/scripts/seedDemo.ts --remove"
   },
-  "prisma": {
-    "schema": "prisma/schema.prisma"
-  },
   "dependencies": {
     "@stfbus/shared": "*",
     "@fastify/cors": "^11.4.3",

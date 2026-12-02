@@ -10,10 +10,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@stfbus/shared": "*",
     "@fontsource-variable/archivo": "^5.3.0",
-    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
+    "@stfbus/shared": "*",
     "lucide-react": "^1.86.0",
     "maplibre-gl": "^6.20.0",
     "qrcode": "^1.5.4",
@@ -25,6 +24,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/geojson": "^7946.0.16",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

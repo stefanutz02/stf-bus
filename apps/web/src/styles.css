@@ -1,0 +1,122 @@
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource/atkinson-hyperlegible-next/400.css';
+@import '@fontsource/atkinson-hyperlegible-next/600.css';
+@import '@fontsource/atkinson-hyperlegible-next/700.css';
+@import 'maplibre-gl/dist/maplibre-gl.css';
+@import 'tailwindcss';
+
+/*
+ * Identitatea STFBus
+ *  ceata   – fundalul de zi, gri-albăstrui rece (ceața de pe Bistrița dimineața)
+ *  granit  – textul și cromul întunecat
+ *  bistrita – fundalul de noapte
+ *  brad    – „live / GPS”
+ *  caramida – întârzieri și erori
+ *  santier – devieri (galbenul indicatoarelor de lucrări), mereu cu text granit
+ * Culorile liniilor sunt singurele accente saturate.
+ */
+@theme {
+  --color-ceata: #eef2f4;
+  --color-ceata-2: #e1e7eb;
+  --color-hartie: #ffffff;
+  --color-granit: #14202b;
+  --color-granit-2: #2a3a48;
+  --color-piatra: #5b6b78;
+  --color-piatra-2: #8a98a3;
+  --color-linie: #cdd6dc;
+  --color-bistrita: #0f2230;
+  --color-bistrita-2: #173246;
+  --color-bistrita-3: #21445e;
+  --color-brad: #1e7f5c;
+  --color-brad-viu: #3ddc97;
+  --color-caramida: #c8401f;
+  --color-santier: #ffc930;
+
+  --font-display: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+
+  --radius-plate: 0.45rem;
+  --shadow-float: 0 1px 0 rgb(20 32 43 / 0.06), 0 8px 24px -12px rgb(20 32 43 / 0.35);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-ceata text-granit font-sans antialiased;
+    font-feature-settings: 'tnum' 0;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-granit);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .dark :focus-visible {
+    outline-color: var(--color-santier);
+  }
+  ::selection {
+    background: var(--color-santier);
+    color: var(--color-granit);
+  }
+}
+
+@layer components {
+  /* Cifre tabulare pentru ore și minute */
+  .nums {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Tipografia de afișaj: Archivo lățit, ca pe tăblițele de destinație */
+  .display {
+    font-family: var(--font-display);
+    font-stretch: 112%;
+    letter-spacing: -0.01em;
+  }
+  .display-narrow {
+    font-family: var(--font-display);
+    font-stretch: 78%;
+    letter-spacing: -0.01em;
+  }
+  /* Bandă de deviere: hașură de șantier pe margine */
+  .hazard-edge {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--color-granit) 0 10px,
+      var(--color-santier) 10px 20px
+    );
+  }
+}
+
+/* Puls discret pentru indicatorul live */
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(61 220 151 / 0.55); }
+  70% { box-shadow: 0 0 0 8px rgb(61 220 151 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(61 220 151 / 0); }
+}
+.live-dot {
+  animation: live-pulse 2.4s var(--ease-out-soft) infinite;
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.rise-in {
+  animation: rise-in 0.35s var(--ease-out-soft) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot, .rise-in { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+/* Harta */
+.maplibregl-ctrl-attrib {
+  font-size: 11px;
+}
+.maplibregl-popup-content {
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: var(--font-sans);
+  box-shadow: var(--shadow-float);
+}
