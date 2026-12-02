@@ -1,0 +1,25 @@
+# Dependențe
+node_modules/
+
+# Build
+dist/
+dev-dist/
+*.tsbuildinfo
+
+# Mediu și secrete
+.env
+.env.*
+!.env.example
+
+# Baza de date locală
+*.db
+*.db-journal
+apps/server/prisma/data/
+
+# Diverse
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+coverage/

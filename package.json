@@ -1,0 +1,29 @@
+{
+  "name": "stfbus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "STFBus – concept de platformă pentru transportul public din Piatra Neamț (autobuze + stații inteligente)",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Stefan Vasilescu (https://stefanvasilescu.com)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "predev": "node scripts/setup.mjs",
+    "dev": "concurrently -k -n server,web -c yellow,cyan \"npm:dev -w @stfbus/server\" \"npm:dev -w @stfbus/web\"",
+    "build": "npm run build -w @stfbus/web",
+    "start": "npm run start -w @stfbus/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "seed:demo": "node scripts/setup.mjs && npm run seed:demo -w @stfbus/server",
+    "unseed:demo": "npm run unseed:demo -w @stfbus/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
