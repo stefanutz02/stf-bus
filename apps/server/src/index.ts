@@ -17,6 +17,8 @@ import { attachRealtime, setArrivalsProvider } from './realtime';
 import { liveRoutes, tomtom } from './routes/live';
 import { arrivalsForStop } from './services/eta';
 import { closureRoutes } from './routes/closures';
+import { kioskRoutes } from './routes/kiosks';
+import { weatherRoutes } from './routes/weather';
 import { startDetourExpiryJob } from './services/detours';
 import { simulator } from './services/simulator';
 import { traffic } from './services/traffic';
@@ -54,6 +56,8 @@ await app.register(gpsRoutes);
 await app.register(simRoutes);
 await app.register(liveRoutes);
 await app.register(closureRoutes);
+await app.register(kioskRoutes);
+await app.register(weatherRoutes);
 
 app.get('/api/system/status', async () => ({ clock: clock.dto(), sim: simulator.status(), traffic: traffic.status() }));
 

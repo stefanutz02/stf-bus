@@ -10,6 +10,9 @@ import { TimetablesPage } from './admin/TimetablesPage';
 import { VehiclesPage } from './admin/VehiclesPage';
 import { SimulatorPage } from './admin/SimulatorPage';
 import { DetoursPage } from './admin/DetoursPage';
+import { KiosksPage } from './admin/KiosksPage';
+import { KioskSetup } from './kiosk/KioskSetup';
+import { KioskScreen } from './kiosk/KioskScreen';
 
 export function App() {
   return (
@@ -18,6 +21,8 @@ export function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/admin/login" element={<LoginPage />} />
+            <Route path="/kiosk/setup" element={<KioskSetup />} />
+            <Route path="/kiosk" element={<KioskScreen />} />
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<div className="p-7">Dispecerat</div>} />
               <Route path="linii" element={<LinesPage />} />
@@ -27,6 +32,7 @@ export function App() {
               <Route path="autobuze" element={<VehiclesPage />} />
               <Route path="simulator" element={<SimulatorPage />} />
               <Route path="devieri" element={<DetoursPage />} />
+              <Route path="kiosk" element={<KiosksPage />} />
             </Route>
             <Route path="*" element={<div className="p-7">STFBus</div>} />
           </Routes>

@@ -89,6 +89,15 @@
   }
 }
 
+/* Ecranul din stație: fără selecție de text, fără gesturi de browser */
+body.kiosk-mode {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
 /* Puls discret pentru indicatorul live */
 @keyframes live-pulse {
   0% { box-shadow: 0 0 0 0 rgb(61 220 151 / 0.55); }
