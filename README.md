@@ -267,8 +267,8 @@ flowchart LR
 **Cerințe:** [Node.js](https://nodejs.org/) 20 sau mai nou (recomandat 22 LTS) și npm. Fără bază de date de instalat: SQLite se creează automat.
 
 ```bash
-git clone <adresa-repo-ului> stfbus
-cd stfbus
+git clone https://github.com/stefanutz02/stf-bus.git
+cd stf-bus
 npm install
 npm run dev
 ```
