@@ -13,7 +13,9 @@ import { timetableRoutes } from './routes/timetables';
 import { vehicleRoutes } from './routes/vehicles';
 import { gpsRoutes } from './routes/gps';
 import { simRoutes } from './routes/sim';
-import { attachRealtime } from './realtime';
+import { attachRealtime, setArrivalsProvider } from './realtime';
+import { liveRoutes, tomtom } from './routes/live';
+import { arrivalsForStop } from './services/eta';
 import { simulator } from './services/simulator';
 import { traffic } from './services/traffic';
 
@@ -48,11 +50,15 @@ await app.register(timetableRoutes);
 await app.register(vehicleRoutes);
 await app.register(gpsRoutes);
 await app.register(simRoutes);
+await app.register(liveRoutes);
 
 app.get('/api/system/status', async () => ({ clock: clock.dto(), sim: simulator.status(), traffic: traffic.status() }));
 
 await ensureAdmin((m) => app.log.info(m));
 attachRealtime(app.server);
+setArrivalsProvider(arrivalsForStop);
+if (tomtom) traffic.use(tomtom);
+else app.log.warn('TOMTOM_API_KEY lipsește: ETA-urile folosesc profilul orar de rezervă (estimare fără trafic live).');
 await app.listen({ port: config.port, host: '0.0.0.0' });
 // simulatorul pornește după server, fiindcă trimite pozițiile prin HTTP la /api/gps/ingest
 await simulator.init();
